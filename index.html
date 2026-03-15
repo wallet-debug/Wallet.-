@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>AN\ Banking</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f1f5f9;
+      min-height: 100vh;
+      max-width: 448px;
+      margin: 0 auto;
+      overflow-x: hidden;
+    }
+
+    .overlay {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 10, 30, 0.55);
+      z-index: 100;
+      backdrop-filter: blur(2px);
+      animation: fadeIn 0.2s ease;
+    }
+    .overlay.active { display: flex; align-items: flex-end; justify-content: center; }
+    @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+    .sheet {
+      background: white;
+      border-radius: 24px 24px 0 0;
+      width: 100%;
+      max-width: 448px;
+      padding: 0 0 40px;
+      animation: slideUp 0.3s cubic-bezier(0.34,1.56,0.64,1);
+      max-height: 90vh;
+      overflow-y: auto;
+    }
+    @keyframes slideUp { from { transform: translateY(100%); } to { transform: translateY(0); } }
+
+    .sheet-handle {
+      width: 40px; height: 4px;
+      background: #e2e8f0;
+      border-radius: 4px;
+      margin: 12px auto 0;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 20px 20px 0;
+    }
+    .sheet-title { font-size: 20px; font-weight: 700; color: #1e293b; }
+    .close-btn {
+      width: 32px; height: 32px;
+      border-radius: 50%;
+      background: #f1f5f9;
+      border: none;
+      cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px; color: #64748b;
+    }
+
+    .toast {
+      position: fixed;
+      bottom: 100px;
+      left: 50%;
+      transform: translateX(-50%) translateY(20px);
+      background: #1e293b;
+      color: white;
+      padding: 12px 24px;
+      border-radius: 100px;
+      font-size: 14px;
+      font-weight: 500;
+      opacity: 0;
+      pointer-events: none;
+      transition: all 0.3s ease;
+      z-index: 999;
+      white-space: nowrap;
+      max-width: 90vw;
+      text-align: center;
+    }
+    .toast.show {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 14px 16px;
+      background: white;
+      position: sticky;
+      top: 0;
+      z-index: 50;
+      border-bottom: 1px solid #f1f5f9;
+    }
+    .header-left { display: flex; align-items: center; gap: 12px; }
+    .menu-btn {
+      background: none; border: none; cursor: pointer; padding: 6px;
+      border-radius: 8px;
+      transition: background 0.2s;
+    }
+    .menu-btn:active { background: #f1f5f9; }
+    .menu-icon { width: 24px; height: 18px; display: flex; flex-direction: column; justify-content: space-between; }
+    .menu-icon span { display: block; height: 2px; background: #334155; border-radius: 2px; transition: all 0.3s; }
+    .menu-btn.open .menu-icon span:nth-child(1) { transform: rotate(45deg) translateY(8px); }
+    .menu-btn.open .menu-icon span:nth-child(2) { opacity: 0; transform: scaleX(0); }
+    .menu-btn.open .menu-icon span:nth-child(3) { transform: rotate(-45deg) translateY(-8px); }
+
+    .logo { font-size: 22px; font-weight: 800; color: #7c3aed; letter-spacing: -0.5px; }
+    .header-right { display: flex; align-items: center; gap: 10px; }
+    .notification-btn {
+      position: relative; background: none; border: none; cursor: pointer; padding: 6px;
+      border-radius: 8px; transition: background 0.2s;
+    }
+    .notification-btn:active { background: #f1f5f9; }
+    .notification-dot {
+      position: absolute; top: 4px; right: 4px;
+      width: 9px; height: 9px;
+      background: #ef4444; border-radius: 50%; border: 2px solid white;
+    }
+    .notification-dot.hidden { display: none; }
+    .avatar-btn {
+      width: 40px; height: 40px; border-radius: 50%;
+      background: #1e293b; border: none; cursor: pointer;
+      display: flex; align-items: center; justify-content: center;
+      transition: transform 0.2s;
+    }
+    .avatar-btn:active { transform: scale(0.93); }
+
+    .main {
+      padding: 16px;
+      padding-bottom: 120px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+
+    .balance-card {
+      position: relative;
+      border-radius: 24px;
+      padding: 20px;
+      overflow: hidden;
+      background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 55%, #6d28d9 100%);
+    }
+    .deco1 {
+      position: absolute; bottom: -64px; left: -64px;
+      width: 192px; height: 192px; border-radius: 50%;
+      background: rgba(167,139,250,0.2); pointer-events: none;
+    }
+    .deco2 {
+      position: absolute; top: -32px; right: -32px;
+      width: 128px; height: 128px; border-radius: 50%;
+      background: rgba(192,132,252,0.1); pointer-events: none;
+    }
+    .online-row { display: flex; justify-content: flex-end; margin-bottom: 8px; }
+    .online-badge { display: flex; align-items: center; gap: 6px; }
+    .online-dot { width: 8px; height: 8px; background: #34d399; border-radius: 50%; animation: pulse 2s infinite; }
+    @keyframes pulse {
+      0%,100% { box-shadow: 0 0 0 0 rgba(52,211,153,0.4); }
+      50% { box-shadow: 0 0 0 6px rgba(52,211,153,0); }
+    }
+    .online-text { color: #34d399; font-size: 14px; font-weight: 500; }
+
+    .user-greeting { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; position: relative; z-index: 1; }
+    .user-avatar {
+      width: 56px; height: 56px; border-radius: 50%;
+      background: #1e293b; border: 4px solid #334155;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .greeting-text { color: white; font-size: 20px; font-weight: 600; }
+
+    .balance-section { margin-bottom: 16px; position: relative; z-index: 1; }
+    .balance-header { display: flex; align-items: flex-start; justify-content: space-between; }
+    .balance-label { color: rgba(255,255,255,0.8); font-size: 14px; margin-bottom: 4px; }
+    .balance-amount { display: flex; align-items: baseline; gap: 8px; }
+    .amount { color: white; font-size: 36px; font-weight: 700; transition: filter 0.3s; }
+    .amount.blurred { filter: blur(8px); user-select: none; }
+    .currency { color: rgba(255,255,255,0.8); font-size: 20px; }
+    .eye-btn { background: none; border: none; cursor: pointer; padding: 8px; }
+
+    .action-buttons { display: flex; gap: 12px; margin-bottom: 12px; position: relative; z-index: 1; }
+    .transactions-btn {
+      display: flex; align-items: center; gap: 8px;
+      background: white; border: none; border-radius: 12px;
+      padding: 12px 20px; font-weight: 500; color: #7c3aed;
+      cursor: pointer; font-size: 14px;
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .transactions-btn:active { transform: scale(0.96); box-shadow: 0 0 0 3px rgba(124,58,237,0.2); }
+    .withdraw-btn {
+      flex: 1;
+      background: rgba(255,255,255,0.2);
+      backdrop-filter: blur(8px);
+      border: 1px solid rgba(255,255,255,0.3);
+      border-radius: 12px;
+      padding: 12px 20px;
+      font-weight: 500; color: white;
+      cursor: pointer; font-size: 14px;
+      transition: background 0.2s, transform 0.15s;
+    }
+    .withdraw-btn:active { background: rgba(255,255,255,0.3); transform: scale(0.97); }
+    .active-badge {
+      display: inline-flex; align-items: center; gap: 6px;
+      background: rgba(255,255,255,0.2); backdrop-filter: blur(8px);
+      border-radius: 20px; padding: 6px 12px;
+      position: relative; z-index: 1;
+    }
+    .active-dot { width: 8px; height: 8px; background: #34d399; border-radius: 50%; }
+    .active-text { color: #34d399; font-size: 14px; font-weight: 500; }
+
+    .actions-section { background: white; border-radius: 24px; padding: 20px; }
+    .actions-title { color: #1e293b; font-size: 20px; font-weight: 600; margin-bottom: 4px; }
+    .actions-subtitle { color: #64748b; font-size: 14px; margin-bottom: 20px; }
+    .actions-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    .action-card {
+      display: flex; flex-direction: column; align-items: center;
+      justify-content: center; gap: 12px; padding: 24px;
+      border-radius: 16px; border: none; cursor: pointer;
+      transition: transform 0.2s, box-shadow 0.2s;
+    }
+    .action-card:active { transform: scale(0.95); }
+    .account-info-card { background: #f8fafc; border: 1px solid #e2e8f0; }
+    .account-icon {
+      width: 48px; height: 48px; border-radius: 50%;
+      background: #f1f5f9; border: 1px solid #e2e8f0;
+      display: flex; align-items: center; justify-content: center;
+    }
+    .action-card-text { font-weight: 600; font-size: 14px; }
+    .account-info-card .action-card-text { color: #1e293b; }
+    .activate-card { background: linear-gradient(135deg, #a78bfa 0%, #8b5cf6 100%); }
+    .activate-card .action-card-text { color: #4c1d95; }
+    .activate-card:active { box-shadow: 0 0 0 4px rgba(139,92,246,0.3); }
+
+    .bottom-nav {
+      position: fixed; bottom: 0; left: 0; right: 0;
+      max-width: 448px; margin: 0 auto;
+      background: white; border-top: 1px solid #e2e8f0;
+      padding: 12px 24px;
+    }
+    .nav-items { display: flex; justify-content: space-between; }
+    .nav-item {
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+      background: none; border: none; cursor: pointer; color: #94a3b8;
+      padding: 6px 12px; border-radius: 12px;
+      transition: color 0.2s, background 0.2s;
+    }
+    .nav-item.active { color: #7c3aed; }
+    .nav-item:not(.active):active { background: #f8fafc; }
+    .nav-text { font-size: 12px; font-weight: 500; }
+    .home-indicator { display: flex; justify-content: center; margin-top: 10px; }
+    .indicator-bar { width: 128px; height: 4px; background: #e2e8f0; border-radius: 4px; }
+
+    svg { width: 24px; height: 24px; }
+    .small-icon { width: 16px; height: 16px; }
+    .large-icon { width: 32px; height: 32px; }
+
+    .page-view {
+      display: none;
+      padding: 16px;
+      padding-bottom: 120px;
+      flex-direction: column;
+      gap: 16px;
+      animation: fadeSlide 0.3s ease;
+    }
+    .page-view.active { display: flex; }
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateX(16px); }
+      to   { opacity: 1; transform: translateX(0); }
+    }
+    .page-card { background: white; border-radius: 20px; padding: 20px; }
+    .page-card-title { font-size: 18px; font-weight: 700; color: #1e293b; margin-bottom: 4px; }
+    .page-card-sub { font-size: 14px; color: #64748b; margin-bottom: 16px; }
+
+    .row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid #f1f5f9; }
+    .row:last-child { border-bottom: none; }
+    .row-label { font-size: 14px; color: #64748b; }
+    .row-value { font-size: 14px; font-weight: 600; color: #1e293b; }
+
+    .tx-item {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 0; border-bottom: 1px solid #f8fafc;
+    }
+    .tx-item:last-child { border-bottom: none; }
+    .tx-icon {
+      width: 44px; height: 44px; border-radius: 14px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .tx-icon.income  { background: #dcfce7; }
+    .tx-icon.expense { background: #fef2f2; }
+    .tx-icon.pending { background: #fffbeb; }
+    .tx-info { flex: 1; }
+    .tx-name { font-size: 15px; font-weight: 600; color: #1e293b; }
+    .tx-date { font-size: 12px; color: #94a3b8; margin-top: 2px; }
+    .tx-amount { font-size: 15px; font-weight: 700; }
+    .tx-amount.income  { color: #16a34a; }
+    .tx-amount.withdraw { color: #dc2626; }
+    .tx-amount.pending { color: #d97706; }
+
+    .form-group { margin-bottom: 16px; }
+    .form-label { font-size: 13px; font-weight: 600; color: #64748b; margin-bottom: 6px; display: block; }
+    .form-input {
+      width: 100%; padding: 14px 16px; border-radius: 12px;
+      border: 1.5px solid #e2e8f0; font-size: 15px;
+      background: #f8fafc; outline: none;
+      transition: border-color 0.2s;
+    }
+    .form-input:focus { border-color: #7c3aed; background: white; }
+    .form-input::placeholder { color: #cbd5e1; }
+    .btn-primary {
+      width: 100%; padding: 16px; background: linear-gradient(135deg, #8b5cf6, #7c3aed);
+      border: none; border-radius: 14px; color: white; font-size: 15px;
+      font-weight: 600; cursor: pointer; transition: transform 0.15s, box-shadow 0.2s;
+    }
+    .btn-primary:active { transform: scale(0.98); box-shadow: 0 0 0 4px rgba(124,58,237,0.25); }
+
+    .card-visual {
+      border-radius: 20px;
+      padding: 24px;
+      background: linear-gradient(135deg, #1e293b 0%, #0f172a 100%);
+      color: white;
+      position: relative;
+      overflow: hidden;
+      margin-bottom: 8px;
+    }
+    .card-visual::before {
+      content: '';
+      position: absolute;
+      width: 180px; height: 180px;
+      border-radius: 50%;
+      background: rgba(124,58,237,0.25);
+      bottom: -60px; right: -40px;
+    }
+    .card-chip { width: 38px; height: 28px; background: #f59e0b; border-radius: 6px; margin-bottom: 20px; }
+    .card-number { font-size: 17px; font-weight: 600; letter-spacing: 2px; margin-bottom: 16px; }
+    .card-row { display: flex; justify-content: space-between; align-items: flex-end; }
+    .card-holder-label { font-size: 11px; color: rgba(255,255,255,0.5); margin-bottom: 2px; }
+    .card-holder-name { font-size: 14px; font-weight: 600; }
+    .card-exp-label { font-size: 11px; color: rgba(255,255,255,0.5); margin-bottom: 2px; }
+    .card-exp-val { font-size: 14px; font-weight: 600; }
+    .card-brand { font-size: 22px; font-weight: 800; letter-spacing: -1px; color: #a78bfa; }
+
+    .profile-avatar-wrap { display: flex; flex-direction: column; align-items: center; padding: 24px 0 16px; }
+    .profile-avatar {
+      width: 80px; height: 80px; border-radius: 50%;
+      background: linear-gradient(135deg,#8b5cf6,#7c3aed);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px; border: 4px solid #ede9fe;
+    }
+    .profile-name { font-size: 22px; font-weight: 700; color: #1e293b; }
+    .profile-email { font-size: 14px; color: #64748b; margin-top: 2px; }
+    .badge-green {
+      display: inline-flex; align-items: center; gap: 4px;
+      background: #dcfce7; color: #16a34a; font-size: 12px;
+      font-weight: 600; padding: 4px 10px; border-radius: 100px;
+      margin-top: 8px;
+    }
+
+    .menu-overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(15,10,30,0.45);
+      z-index: 200;
+      animation: fadeIn 0.2s ease;
+    }
+    .menu-overlay.active { display: block; }
+    .menu-drawer {
+      position: fixed; top: 0; left: 0; bottom: 0;
+      width: 280px;
+      background: white; z-index: 201;
+      padding: 0;
+      animation: slideRight 0.3s cubic-bezier(0.34,1.2,0.64,1);
+      display: flex; flex-direction: column;
+    }
+    @keyframes slideRight {
+      from { transform: translateX(-100%); }
+      to   { transform: translateX(0); }
+    }
+    .drawer-top {
+      background: linear-gradient(135deg,#8b5cf6,#7c3aed);
+      padding: 50px 24px 28px;
+    }
+    .drawer-avatar {
+      width: 60px; height: 60px; border-radius: 50%;
+      background: rgba(255,255,255,0.2); border: 3px solid rgba(255,255,255,0.3);
+      display: flex; align-items: center; justify-content: center;
+      margin-bottom: 12px;
+    }
+    .drawer-name { font-size: 18px; font-weight: 700; color: white; }
+    .drawer-email { font-size: 13px; color: rgba(255,255,255,0.7); margin-top: 2px; }
+    .drawer-links { flex: 1; padding: 16px 0; }
+    .drawer-link {
+      display: flex; align-items: center; gap: 14px;
+      padding: 14px 24px; cursor: pointer;
+      font-size: 15px; font-weight: 500; color: #334155;
+      transition: background 0.15s, color 0.15s;
+      background: none; border: none; width: 100%; text-align: left;
+    }
+    .drawer-link:hover, .drawer-link:active { background: #f8fafc; color: #7c3aed; }
+    .drawer-link-icon { width: 38px; height: 38px; border-radius: 10px; background: #f1f5f9; display: flex; align-items: center; justify-content: center; }
+    .drawer-footer { padding: 16px 24px; border-top: 1px solid #f1f5f9; }
+    .logout-btn {
+      display: flex; align-items: center; gap: 12px;
+      width: 100%; padding: 12px 16px; border-radius: 12px;
+      background: #fef2f2; border: none; cursor: pointer;
+      color: #ef4444; font-size: 15px; font-weight: 600;
+      transition: background 0.2s;
+    }
+    .logout-btn:active { background: #fee2e2; }
+
+    .notif-item {
+      display: flex; gap: 14px; align-items: flex-start;
+      padding: 16px 20px; border-bottom: 1px solid #f8fafc;
+    }
+    .notif-item:last-child { border-bottom: none; }
+    .notif-icon {
+      width: 40px; height: 40px; border-radius: 12px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+    }
+    .notif-icon.info  { background: #ede9fe; }
+    .notif-icon.warn  { background: #fffbeb; }
+    .notif-icon.success { background: #dcfce7; }
+    .notif-title { font-size: 14px; font-weight: 600; color: #1e293b; }
+    .notif-body  { font-size: 13px; color: #64748b; margin-top: 2px; line-height: 1.4; }
+    .notif-time  { font-size: 11px; color: #cbd5e1; margin-top: 4px; }
+
+    .bank-list { display: flex; flex-direction: column; gap: 12px; }
+    .bank-btn {
+      display: flex; align-items: center; gap: 14px;
+      padding: 16px; background: #f8fafc;
+      border: 1.5px solid #e2e8f0; border-radius: 14px;
+      cursor: pointer; transition: border-color 0.2s, background 0.2s;
+      font-size: 15px; font-weight: 600; color: #1e293b;
+    }
+    .bank-btn:active { border-color: #8b5cf6; background: #faf5ff; }
+    .bank-icon {
+      width: 40px; height: 40px; border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      font-size: 18px;
+    }
+    .step-indicator {
+      display: flex; gap: 6px; margin-bottom: 20px;
+    }
+    .step-dot {
+      height: 4px; flex: 1; border-radius: 4px; background: #e2e8f0;
+    }
+    .step-dot.done { background: #7c3aed; }
+
+    .activate-inner { padding: 24px 20px; }
+    .activate-icon {
+      width: 70px; height: 70px; border-radius: 50%;
+      background: linear-gradient(135deg,#a78bfa,#7c3aed);
+      display: flex; align-items: center; justify-content: center;
+      margin: 0 auto 16px;
+    }
+    .activate-title { font-size: 22px; font-weight: 700; color: #1e293b; text-align: center; margin-bottom: 8px; }
+    .activate-sub { font-size: 14px; color: #64748b; text-align: center; line-height: 1.6; margin-bottom: 24px; }
+    .activate-progress {
+      width: 100%; height: 8px; background: #f1f5f9; border-radius: 8px;
+      overflow: hidden; margin-bottom: 20px;
+    }
+    .activate-bar {
+      height: 100%; width: 0%;
+      background: linear-gradient(90deg,#8b5cf6,#7c3aed);
+      border-radius: 8px;
+      transition: width 0.5s ease;
+    }
+    .feature-list { display: flex; flex-direction: column; gap: 12px; margin-bottom: 24px; }
+    .feature-row { display: flex; align-items: center; gap: 12px; }
+    .feature-check {
+      width: 24px; height: 24px; border-radius: 50%;
+      background: #ede9fe; display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-size: 12px; color: #7c3aed;
+    }
+    .feature-text { font-size: 14px; color: #334155; font-weight: 500; }
+  </style>
+</head>
+<body>
+
+<div class="toast" id="toast"></div>
+
+<div class="menu-overlay" id="menuOverlay" onclick="closeMenu()">
+  <div class="menu-drawer" onclick="event.stopPropagation()">
+    <div class="drawer-top">
+      <div class="drawer-avatar">
+        <svg fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24" style="width:28px;height:28px;">
+          <path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4M9 9v.01M9 12v.01M9 15v.01M9 18v.01"></path>
+        </svg>
+      </div>
+      <div class="drawer-name">Hi, User</div>
+    </div>
+    <div class="drawer-links">
+      <button class="drawer-link" onclick="navTo('home'); closeMenu();">
+        <div class="drawer-link-icon">
+          <svg fill="none" stroke="#7c3aed" stroke-width="2" viewBox="0 0 24 24" style="width:18px;height:18px;">
+            <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+            <polyline points="9 22 9 12 15 12 15 22"></polyline>
+          </svg>
+        </div>
+        Dashboard
+        </div>
+      </button>
+      <button class="drawer-link" onclick="openSettings(); closeMenu();">
+        <div class="drawer-link-icon">
+          <svg fill="none" stroke="#7c3aed" stroke-width="2" viewBox="0 0 24 24" style="width:18px;height:18px;">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+          </svg>
+        </div>
+        Settings
+      </button>
+    </div>
+    <div class="drawer-footer">
+      <button class="logout-btn" onclick="handleLogout()">
+        <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" style="width:20px;height:20px;">
+          <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path>
+          <polyline points="16 17 21 12 16 7"></polyline>
+          <line x1="21" y1="12" x2="9" y2="12"></line>
+        </svg>
+        Sign Out
+      </button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="notifOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Notifications</span>
+      <button class="close-btn" onclick="closeOverlay('notifOverlay')">&#x2715;</button>
+    </div>
+    <div id="notifList" style="margin-top:12px;">
+      <div class="notif-item">
+        <div class="notif-icon info">
+          <svg fill="none" stroke="#7c3aed" stroke-width="2" viewBox="0 0 24 24" style="width:18px;height:18px;">
+            <circle cx="12" cy="12" r="10"></circle>
+            <line x1="12" y1="8" x2="12" y2="12"></line>
+            <line x1="12" y1="16" x2="12.01" y2="16"></line>
+          </svg>
+        </div>
+        <div>
+          <div class="notif-title">Account information</div>
+          <div class="notif-body"> Dear user kindly activate your account now using your bank card for instant withdrawal.</div>
+          <div class="notif-time">Just now</div>
+        </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="txOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Transactions</span>
+      <button class="close-btn" onclick="closeOverlay('txOverlay')">&#x2715;</button>
+    </div>
+    <div style="padding: 12px 20px 0;">
+      <div style="display:flex;gap:8px;margin-bottom:16px;overflow-x:auto;padding-bottom:4px;">
+        <button class="filter-chip active-chip" onclick="filterTx(this,'all')">All</button>
+        <button class="filter-chip" onclick="filterTx(this,'income')">Income</button>
+        <button class="filter-chip" onclick="filterTx(this,'expense')">Expense</button>
+        <button class="filter-chip" onclick="filterTx(this,'pending')">Pending</button>
+      </div>
+      <style>
+        .filter-chip {
+          padding:6px 16px; border-radius:100px; border:1.5px solid #e2e8f0;
+          background:white; font-size:13px; font-weight:600; color:#64748b; cursor:pointer;
+          white-space:nowrap; transition: all 0.2s;
+        }
+        .filter-chip.active-chip { background:#7c3aed; color:white; border-color:#7c3aed; }
+      </style>
+      <div id="txList">
+        <div class="tx-item" data-type="income">
+          <div class="tx-icon income">
+            <svg fill="none" stroke="#16a34a" stroke-width="2" viewBox="0 0 24 24" style="width:20px;height:20px;">
+              <polyline points="17 11 12 6 7 11"></polyline><line x1="12" y1="6" x2="12" y2="18"></line>
+            </svg>
+          </div>
+          <div class="tx-info">
+            <div class="tx-name">Deposit</div>
+            <div class="tx-date">Mar 1, 2026</div>
+          </div>
+          <div class="tx-amount income">+$30,000.00</div>
+        </div>
+   
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="withdrawOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Withdraw Funds</span>
+      <button class="close-btn" onclick="closeOverlay('withdrawOverlay')">&#x2715;</button>
+    </div>
+    <div style="padding:20px;">
+      <div style="background:#f8fafc;border-radius:16px;padding:20px;margin-bottom:20px;text-align:center;">
+        <div style="font-size:12px;color:#64748b;font-weight:600;margin-bottom:4px;">AVAILABLE BALANCE</div>
+        <div style="font-size:32px;font-weight:800;color:#7c3aed;" id="wdBalance">$30,000.00</div>
+      </div>
+      <div class="form-group">
+  <label class="form-label">Amount</label> 
+  <input class="form-input" type="number" placeholder="0.00" id="wdAmount" oninput="validateWithdraw()">
+</div>
+
+<button class="btn-primary" id="wdBtn" onclick="openOverlay('activateOverlay')">
+  Continue
+</button>
+
+
+<p id="wdError" style="color:#ef4444;font-size:13px;text-align:center;margin-top:8px;display:none;"></p>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="accountOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Account Info</span>
+      <button class="close-btn" onclick="closeOverlay('accountOverlay')">&#x2715;</button>
+    </div>
+    <div style="padding:0 20px 20px;">
+      <div style="display:flex;flex-direction:column;align-items:center;padding:24px 0 16px;">
+        <div style="width:64px;height:64px;border-radius:50%;background:linear-gradient(135deg,#8b5cf6,#7c3aed);display:flex;align-items:center;justify-content:center;margin-bottom:10px;border:4px solid #ede9fe;">
+          <svg fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24" style="width:28px;height:28px;">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </div>
+        <div style="font-size:18px;font-weight:700;color:#1e293b;">User</div>
+        <div style="font-size:13px;color:#64748b;margin-top:2px;">Personal Account</div>
+        <span class="badge-green">
+          <svg fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24" style="width:12px;height:12px;">
+            <polyline points="20 6 9 17 4 12"></polyline>
+          </svg>
+          Verified
+        </span>
+      </div>
+      <div class="row"><span class="row">bc1qnz768mlq6zltvx4qdkhg9qp06rdcx73s27u0aj</span></div>
+      
+      <div style="margin-top:16px;">
+        <button class="btn-primary" onclick="showToast('Account details copied!'); closeOverlay('accountOverlay');">Copy Address</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="activateOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Account Activation</span>
+      <button class="close-btn" onclick="closeOverlay('activateOverlay')">&#x2715;</button>
+    </div>
+    <div class="activate-inner">
+      <div class="activate-icon">
+        <svg fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24" style="width:32px;height:32px;">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+      </div>
+      <div class="activate-title">Activate Your Account Now</div>
+      <div class="activate-sub">Account activation unlocks instant withdrawal.</div>
+      <div class="activate-progress"><div class="activate-bar" id="activateBar"></div></div>
+      <div id="activateStatus" style="font-size:13px;color:#7c3aed;font-weight:600;text-align:center;margin-bottom:16px;">Ready to activate</div>
+      <div class="feature-list">
+        <div class="feature-row">
+          <div class="feature-check">&#x2713;</div>
+          <div class="feature-text">Click on account info and copy your address.</div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-check">&#x2713;</div>
+          <div class="feature-text">Then click on the "start activation" button.</div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-check">&#x2713;</div>
+          <div class="feature-text"> Once it opens click on Buy and input $3000</div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-check">&#x2713;</div>
+          <div class="feature-text">Click on next step and input your address.</div>
+        </div>
+        <div class="feature-row">
+          <div class="feature-check">&#x2713;</div>
+          <div class="feature-text"> Then click on continue and make the deposit using your card details for instant withdrawal</div>
+          </div>
+      </div>
+     <button class="btn-primary" id="activateBtn" onclick="goToLink()">
+  Activate
+</button>
+
+<script>
+function goToLink() {
+  window.location.href = "https://changelly.com/";
+}
+</script>
+    </div>
+  </div>
+</div>
+  <<div class="overlay" id="linkBankOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Link Bank Account</span>
+      <button class="close-btn" onclick="closeOverlay('linkBankOverlay')">&#x2715;</button>
+    </div>
+    <div style="padding:20px;">
+      <div class="step-indicator">
+        <div class="step-dot done" id="step1"></div>
+        <div class="step-dot" id="step2"></div>
+        <div class="step-dot" id="step3"></div>
+      </div>
+      <div id="linkStep1">
+        <div style="font-size:16px;font-weight:700;color:#1e293b;margin-bottom:6px;">Choose your bank</div>
+        <div style="font-size:13px;color:#64748b;margin-bottom:16px;">Select from popular banks or search for yours</div>
+        <div class="bank-list">
+          <button class="bank-btn" 
+          </button>
+          <button class="bank-btn" onclick="selectBank('Other Bank')">
+            <div class="bank-icon" style="background:#f1f5f9;font-size:18px;">&#x1F3E6;</div>
+            Other Bank
+          </button>
+        </div>
+      </div>
+      <div id="linkStep2" style="display:none;">
+        <div style="font-size:16px;font-weight:700;color:#1e293b;margin-bottom:6px;">Enter credentials</div>
+        <div style="font-size:13px;color:#64748b;margin-bottom:16px;">Note: This account must be linked with your bank to enable instant withdrawal access. Kindly copy your address and deposit $3000 for US transactional fee which will be credited to your account for activation.
+        </div><span id="selectedBankName"></span> </div>
+        <div class="form-group">
+          <label class="form-label">Bank Name</label>
+          <input class="form-input" type="text" placeholder="Enter Bank Name" id="bankname">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Account Number</label>
+          <input class="form-input" type="number" placeholder="Enter Account Number" id="bankPass">
+        </div>
+        <button class="btn-primary" onclick="goToLink()">Connect</button>
+      </div>
+      <div id="linkStep3" style="display:none;text-align:center;padding:20px 0;">
+        <div id="goToLink" style="page-view:28px;margin-bottom:16px;animation:spin 1s linear infinite;display:inline-block;">&#x26A1;</div>
+  </div>
+    </div>
+  </div>
+</div>
+
+
+<div class="overlay" id="settingsOverlay">
+  <div class="sheet">
+    <div class="sheet-handle"></div>
+    <div class="sheet-header">
+      <span class="sheet-title">Settings</span>
+      <button class="close-btn" onclick="closeOverlay('settingsOverlay')">&#x2715;</button>
+    </div>
+    <div style="padding:12px 20px 20px;">
+      <div class="row" style="cursor:pointer;" onclick="showToast('Notifications enabled')">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:36px;height:36px;border-radius:10px;background:#ede9fe;display:flex;align-items:center;justify-content:center;">
+            <svg fill="none" stroke="#7c3aed" stroke-width="2" viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+          </div>
+          <span style="font-size:15px;font-weight:600;color:#1e293b;">Notifications</span>
+        </div>
+        <span style="color:#94a3b8;">&#x203A;</span>
+      </div>
+      <div class="row" style="cursor:pointer;" onclick="showToast('Security enabled')">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:36px;height:36px;border-radius:10px;background:#dcfce7;display:flex;align-items:center;justify-content:center;">
+            <svg fill="none" stroke="#16a34a" stroke-width="2" viewBox="0 0 24 24" style="width:18px;height:18px;"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"></path></svg>
+          </div>
+          <span style="font-size:15px;font-weight:600;color:#1e293b;">Security &amp; Privacy</span>
+        </div>
+        <span style="color:#94a3b8;">&#x203A;</span>
+      </div>
+      <div class="row" style="cursor:pointer;" onclick="showToast('Language enabled')">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:36px;height:36px;border-radius:10px;background:#fef3c7;display:flex;align-items:center;justify-content:center;">
+            <svg fill="none" stroke="#d97706" stroke-width="2" viewBox="0 0 24 24" style="width:18px;height:18px;"><circle cx="12" cy="12" r="10"></circle><line x1="2" y1="12" x2="22" y2="12"></line><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path></svg>
+          </div>
+          <span style="font-size:15px;font-weight:600;color:#1e293b;">Language &amp; Region</span>
+        </div>
+        <span style="color:#94a3b8;">&#x203A;</span>
+      </div>
+      <div class="row" style="cursor:pointer;" onclick="showToast('Help center available')">
+        <div style="display:flex;align-items:center;gap:12px;">
+          <div style="width:36px;height:36px;border-radius:10px;background:#fce7f3;display:flex;align-items:center;justify-content:center;">
+            <svg fill="none" stroke="#db2777" stroke-width="2" viewBox="0 0 24 24" style="width:18px;height:18px;"><circle cx="12" cy="12" r="10"></circle><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3"></path><line x1="12" y1="17" x2="12.01" y2="17"></line></svg>
+          </div>
+          <span style="font-size:15px;font-weight:600;color:#1e293b;">Help &amp; Support</span>
+        </div>
+        <span style="color:#94a3b8;">&#x203A;</span>
+      </div>
+      <div style="margin-top:8px;padding:16px;background:#f8fafc;border-radius:14px;text-align:center;">
+        <div style="font-size:13px;color:#94a3b8;font-weight:500;">AN\ Banking v1.0.0</div>
+        <div style="font-size:11px;color:#cbd5e1;margin-top:4px;">&#169; 2026 AN\ Technologies Inc.</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<header class="header">
+  <div class="header-left">
+    <button class="menu-btn" id="menuBtn" onclick="openMenu()">
+      <div class="menu-icon">
+        <span></span><span></span><span></span>
+      </div>
+    </button>
+    <div class="logo">AN\</div>
+  </div>
+  <div class="header-right">
+    <button class="notification-btn" onclick="openNotifications()">
+      <svg fill="none" stroke="#334155" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path>
+        <path d="M13.73 21a2 2 0 0 1-3.46 0"></path>
+      </svg>
+      <span class="notification-dot" id="notifDot"></span>
+    </button>
+    <button class="avatar-btn" onclick="navTo('homePage')">
+      <svg fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24" style="width:20px;height:20px;">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+    </button>
+  </div>
+</header>
+
+<main class="main" id="homePage">
+  <div class="balance-card">
+    <div class="deco1"></div>
+    <div class="deco2"></div>
+    <div class="online-row">
+      <div class="online-badge">
+        <span class="online-dot"></span>
+        <span class="online-text">Online now</span>
+      </div>
+    </div>
+    <div class="user-greeting">
+      <div class="user-avatar">
+        <svg fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24" style="width:28px;height:28px;">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+      </div>
+      <span class="greeting-text" id="greetingText">Hi, User</span>
+    </div>
+    <div class="balance-section">
+      <div class="balance-header">
+        <div>
+          <p class="balance-label">Available Balance</p>
+          <div class="balance-amount">
+            <span class="amount" id="balanceAmount">$30,000.00</span><steady
+            <span class="currency">USD</span>
+          </div>
+        </div>
+        <button class="eye-btn" onclick="toggleBalance()" title="Toggle balance visibility">
+          <svg id="eyeIcon" fill="none" stroke="rgba(255,255,255,0.7)" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
+            <circle cx="12" cy="12" r="3"></circle>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="action-buttons">
+      <button class="transactions-btn" onclick="openTransactions()">
+        <svg class="small-icon" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <polyline points="7,15 12,20 17,15"></polyline>
+          <polyline points="17,9 12,4 7,9"></polyline>
+        </svg>
+        Transactions
+      </button>
+      <button class="withdraw-btn" onclick="openWithdraw()">Withdraw</button>
+    </div>
+    <div class="active-badge">
+      <span class="active-dot"></span>
+      <span class="active-text">Active</span>
+    </div>
+  </div>
+
+  <div class="actions-section">
+    <h2 class="actions-title">What would you like to do today?</h2>
+    <p class="actions-subtitle">Choose from our popular actions below</p>
+    <div class="actions-grid">
+      <button class="action-card account-info-card" onclick="openAccountInfo()">
+        <div class="account-icon">
+          <svg fill="none" stroke="#475569" stroke-width="2" viewBox="0 0 24 24">
+            <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+            <circle cx="12" cy="7" r="4"></circle>
+          </svg>
+        </div>
+        <span class="action-card-text">Account Info</span>
+      </button>
+      <button class="action-card activate-card" onclick="openActivate()">
+        <svg class="large-icon" fill="none" stroke="#4c1d95" stroke-width="2" viewBox="0 0 24 24">
+          <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+        </svg>
+        <span class="action-card-text">Activate</span>
+      </button>
+    </div>
+  </div>
+
+</main>
+
+<div class="page-view" id="transactionsPage">
+  <div class="page-card">
+    <div class="page-card-title">All Transactions</div>
+    <div class="page-card-sub">Your complete history</div>
+    <div class="tx-item">
+      <div class="tx-icon income"><svg fill="none" stroke="#16a34a" stroke-width="2" viewBox="0 0 24 24" style="width:20px;height:20px;"><polyline points="17 11 12 6 7 11"></polyline><line x1="12" y1="6" x2="12" y2="18"></line></svg></div>
+      <div class="tx-info"><div class="tx-name">Deposit</div><div class="tx-date">Mar 1, 2026</div></div>
+      <div class="tx-amount income">+$30,000.00</div>
+    </div>
+    </div>
+  </div>
+</div>
+<div class="page-view" id="cardsPage">
+  <div class="page-card">
+    <div class="page-card-title"> Withdrawal Card</div><onclick=page-card()">
+    <div class="page-card-sub">Unlock card to access account balance
+  </div>
+    <div class="card-visual">
+      <div class="card-chip"></div>
+      <div class="card-number">&#x2022;&#x2022;&#x2022;&#x2022; &#x2022;&#x2022;&#x2022;&#x2022; &#x2022;&#x2022;&#x2022;&#x2022; 4821</div>
+      <div class="card-row">
+        <div>
+          <div class="card-holder-label">CARD HOLDER</div>
+          <div class="card-holder-name">ACCOUNT USER</div>
+        </div>
+        <div>
+          <div class="card-exp-label">EXPIRES</div>
+          <div class="card-exp-val">03/29</div>
+        </div>
+        <div class="card-brand">AN\</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:10px;margin-top:16px;">
+      <button class="btn-primary" style="flex:1;" onclick="openActivate()">Unlock Card</button>
+      
+    </div>
+  </div>
+  </div>
+</div>
+
+<div class="page-view" id="profilePage">
+  <div class="page-card">
+    <div class="profile-avatar-wrap">
+      <div class="profile-avatar">
+        <svg fill="none" stroke="white" stroke-width="2" viewBox="0 0 24 24" style="width:36px;height:36px;">
+          <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+          <circle cx="12" cy="7" r="4"></circle>
+        </svg>
+      </div>
+      
+        
+          
+    </div>
+  </div>
+</div>
+
+<div class="page-view" id="linkBankPage">
+  <div class= onclick"openLinkBank">
+    <div class="page-card-title">Link a Bank Account</div>
+    <div class="page-card-sub">Connect bank for instant withdrawal</div>
+     
+      </button>
+      <button class="bank-btn" onclick="openLinkBank()">
+        <div class="bank-icon" style="background:#f1f5f9;font-size:56px;">&#x1F3E6;</div>
+  
+      </button>
+    </div>
+  </div>
+</div>
+    
+  </div>
+</div>
+
+<nav class="bottom-nav">
+  <div class="nav-items">
+    <button class="nav-item active" id="nav-home" onclick="navTo('home')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M3 9l9-7 9 7v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path>
+        <polyline points="9 22 9 12 15 12 15 22"></polyline>
+      </svg>
+      <span class="nav-text">Home</span>
+    </button>
+    <button class="nav-item" id="nav-linkBank" onclick="navTo('linkBank')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"></path>
+        <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"></path>
+      </svg>
+      <span class="nav-text">Link Bank</span>
+    </button>
+    <button class="nav-item" id="nav-cards" onclick="navTo('cards')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <rect x="1" y="4" width="22" height="16" rx="2" ry="2"></rect>
+        <line x1="1" y1="10" x2="23" y2="10"></line>
+      </svg>
+      <span class="nav-text">Cards</span>
+    </button>
+    <button class="nav-item" id="nav-profile" onclick="navTo('homePage')">
+      <svg fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+        <circle cx="12" cy="7" r="4"></circle>
+      </svg>
+      <span class="nav-text">Profile</span>
+    </button>
+  </div>
+  <div class="home-indicator"><div class="indicator-bar"></div></div>
+</nav>
+
+<script>
+  var balanceHidden = false;
+  var currentPage  = 'home';
+  var balance      = 30000.00;
+
+  function showToast(msg) {
+    var t = document.getElementById('toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(t._timer);
+    t._timer = setTimeout(function(){ t.classList.remove('show'); }, 2800);
+  }
+
+  function navTo(page) {
+    var pages = ['homePage','transactionsPage','cardsPage','profilePage','linkBankPage'];
+    pages.forEach(function(id){ document.getElementById(id).classList.remove('active'); });
+    document.querySelectorAll('.nav-item').forEach(function(n){ n.classList.remove('active'); });
+    currentPage = page;
+    if (page === 'home') {
+      document.getElementById('homePage').classList.add('active');
+      document.getElementById('nav-home').classList.add('active');
+    } else if (page === 'transactions') {
+      document.getElementById('transactionsPage').classList.add('active');
+    } else if (page === 'cards') {
+      document.getElementById('cardsPage').classList.add('active');
+      document.getElementById('nav-cards').classList.add('active');
+    } else if (page === 'profile') {
+      document.getElementById('profilePage').classList.add('active');
+      document.getElementById('nav-profile').classList.add('active');
+    } else if (page === 'linkBank') {
+      document.getElementById('linkBankPage').classList.add('active');
+      document.getElementById('nav-linkBank').classList.add('active');
+    }
+    window.scrollTo(0, 0);
+  }
+
+  document.addEventListener('DOMContentLoaded', function(){ navTo('home'); });
+
+  function toggleBalance() {
+    balanceHidden = !balanceHidden;
+    var el = document.getElementById('balanceAmount');
+    el.textContent = balanceHidden ? '••••••' : '$' + balance.toLocaleString('en-US', {minimumFractionDigits:2});
+    var icon = document.getElementById('eyeIcon');
+    if (balanceHidden) {
+      icon.innerHTML = '<path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24"></path><line x1="1" y1="1" x2="23" y2="23"></line>';
+    } else {
+      icon.innerHTML = '<path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path><circle cx="12" cy="12" r="3"></circle>';
+    }
+    showToast(balanceHidden ? 'Balance hidden' : 'Balance visible');
+  }
+
+  function openMenu() {
+    document.getElementById('menuOverlay').classList.add('active');
+    document.getElementById('menuBtn').classList.add('open');
+  }
+  function closeMenu() {
+    document.getElementById('menuOverlay').classList.remove('active');
+    document.getElementById('menuBtn').classList.remove('open');
+  }
+
+  function openOverlay(id) { document.getElementById(id).classList.add('active'); }
+  function closeOverlay(id) { document.getElementById(id).classList.remove('active'); }
+
+  document.querySelectorAll('.overlay').forEach(function(el) {
+    el.addEventListener('click', function(e) {
+      if (e.target === el) closeOverlay(el.id);
+    });
+  });
+
+  function openNotifications() {
+    document.getElementById('notifDot').classList.add('hidden');
+    openOverlay('notifOverlay');
+  }
+  function openTransactions()  { openOverlay('txOverlay'); }
+  function openWithdraw()      { openOverlay('withdrawOverlay'); }
+  function openAccountInfo()   { openOverlay('accountOverlay'); }
+  function openActivate()      { resetActivate(); openOverlay('activateOverlay'); }
+  function openSettings()      { openOverlay('settingsOverlay'); }
+
+  function openLinkBank(bank) {
+    document.getElementById('selectedBankName').textContent = bank;
+    document.getElementById('linkStep1').style.display = 'none';
+    document.getElementById('linkStep2').style.display = 'block';
+    document.getElementById('linkStep3').style.display = 'none';
+    document.getElementById('step1').classList.add('done');
+    document.getElementById('step2').classList.add('done');
+    document.getElementById('step3').classList.remove('done');
+    openOverlay('linkBankOverlay');
+  }
+
+  function filterTx(btn, type) {
+    document.querySelectorAll('.filter-chip').forEach(function(c){ c.classList.remove('active-chip'); });
+    btn.classList.add('active-chip');
+    document.querySelectorAll('#txList .tx-item').forEach(function(item) {
+      item.style.display = (type === 'all' || item.dataset.type === type) ? 'flex' : 'none';
+    });
+  }
+
+  function validateWithdraw() {
+    var amount = parseFloat(document.getElementById('wdAmount').value);
+    var errEl  = document.getElementById('wdError');
+    if (amount > available) {
+      errEl.textContent = 'Amount exceeds available balance ($' + balance.toLocaleString('en-US',{minimumFractionDigits:2}) + ')';
+      errEl.style.display = 'block';
+    } else {
+      errEl.style.display = 'none';
+    }
+  }
+
+  function processWithdraw() {
+    var amount = parseFloat(document.getElementById('wdAmount').value);
+    var to     = document.getElementById('wdTo').value.trim();
+    var errEl  = document.getElementById('wdError');
+    if (!amount || amount <= 0) { errEl.textContent = 'Please enter a valid amount'; errEl.style.display = 'block'; return; }
+    if (amount > balance)       { errEl.textContent = 'Insufficient balance'; errEl.style.display = 'block'; return; }
+    if (!to)                    { errEl.textContent = 'Please enter a recipient'; errEl.style.display = 'block'; return; }
+    balance -= amount;
+    document.getElementById('wdBalance').textContent = '$' + balance.toLocaleString('en-US',{minimumFractionDigits:2});
+    if (!balanceHidden) {
+      document.getElementById('balanceAmount').textContent = '$' + balance.toLocaleString('en-US',{minimumFractionDigits:2});
+    }
+    document.getElementById('wdAmount').value = '';
+    document.getElementById('wdTo').value = '';
+    document.getElementById('wdNote').value = '';
+    errEl.style.display = 'none';
+    closeOverlay('withdrawOverlay');
+    showToast('$' + amount.toFixed(2) + ' sent to ' + to + ' ✓');
+  }
+
+  function resetActivate() {
+    document.getElementById('activateBar').style.width = '0%';
+    document.getElementById('activateStatus').textContent = ' Follow instrustions';
+    document.getElementById('activateBtn').disabled = false;
+    document.getElementById('activateBtn').textContent = "Start Activation ";
+  }
+
+  function startActivation() {
+    var btn  = document.getElementById('activateBtn');
+    var bar  = document.getElementById('activateBar');
+    var stat = document.getElementById('activateStatus');
+    var steps = [
+      { w: '20%',  msg: 'Verifying identity...' },
+      { w: '50%',  msg: 'Setting up account...' },
+      { w: '75%',  msg: 'Enabling features...'  },
+      { w: '100%', msg: 'Account pending!'     }
+    ];
+    btn.disabled = true;
+    btn.textContent = 'Activating...';
+    var i = 0;
+    function nextStep() {
+      if (i < steps.length) {
+        bar.style.width = steps[i].w;
+        stat.textContent = steps[i].msg;
+        stat.style.color = i === steps.length - 1 ? '#16a34a' : '#7c3aed';
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 900);
+        else {
+          btn.textContent = 'pending ✓';
+          btn.style.background = '#16a34a';
+          setTimeout(function(){
+            closeOverlay('activateOverlay');
+            showToast('Account activation pending!');
+          }, 1400);
+        }
+      }
+    }
+    nextStep();
+  }
+
+  function goToLinkStep3() {
+    var user = document.getElementById('bankUser').value.trim();
+    var pass = document.getElementById('bankPass').value.trim();
+    if (!user || !pass) { showToast('Please fill in all fields'); return; }
+    document.getElementById('linkStep2').style.display = 'none';
+    document.getElementById('linkStep3').style.display = 'block';
+    document.getElementById('step3').classList.add('done');
+    var msgs = [
+      { msg: 'Connecting to bank...',    sub: 'Establishing secure connection' },
+      { msg: 'Verifying credentials...', sub: 'Checking your account details' },
+      { msg: 'Syncing account data...',  sub: 'Importing account history' },
+      { msg: 'Bank Pending!',             sub: 'Your account is ready' }
+    ];
+    var j = 0;
+    function nextMsg() {
+      if (j < msgs.length) {
+        document.getElementById('linkMsg').textContent = msgs[j].msg;
+        document.getElementById('linkSub').textContent = msgs[j].sub;
+        j++;
+        if (j < msgs.length) setTimeout(nextMsg, 1000);
+        else {
+          document.getElementById('linkSpinner').style.animation = 'none';
+          document.getElementById('linkSpinner').textContent = '✅';
+          setTimeout(function(){
+            closeOverlay('linkBankOverlay');
+            showToast('Bank account link pending!');
+          }, 1200);
+        }
+      }
+    }
+    setTimeout(nextMsg, 300);
+  }
+
+  function selectBank(name) {
+    document.getElementById('selectedBankName').textContent = name;
+    document.getElementById('linkStep1').style.display = 'none';
+    document.getElementById('linkStep2').style.display = 'block';
+    document.getElementById('step2').classList.add('done');
+  }
+
+  function handleLogout() {
+    closeMenu();
+    showToast('Signing out... See you soon!');
+    setTimeout(function(){
+      document.body.style.opacity = '0';
+      document.body.style.transition = 'opacity 0.5s';
+      setTimeout(function(){
+        document.body.innerHTML = '<div style="display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;background:#7c3aed;"><div style="font-size:36px;font-weight:900;color:white;letter-spacing:-1px;">AN\\</div><div style="color:rgba(255,255,255,0.8);margin-top:8px;font-size:16px;">You have been signed out</div><button onclick="location.reload()" style="margin-top:32px;padding:14px 32px;background:white;color:#7c3aed;border:none;border-radius:14px;font-size:16px;font-weight:700;cursor:pointer;">Sign Back In</button></div>';
+        document.body.style.opacity = '1';
+      }, 600);
+    }, 1500);
+  }
+
+  (function(){
+    var h  = new Date().getHours();
+    var gr = h < 12 ? 'Good morning' : h < 17 ? 'Good afternoon' : 'Good evening';
+    document.getElementById('greetingText').textContent = gr + ', User';
+  })();
+</script>
+</body>
+</html>
